@@ -1,0 +1,7 @@
+# Nunca versionar/compartilhar: segredos e o registro local do dono
+# (dados_locais.json tem o hash da senha e as sessões do caixa).
+.env
+dados_locais.json
+dados_locais.json.tmp
+__pycache__/
+.venv/
