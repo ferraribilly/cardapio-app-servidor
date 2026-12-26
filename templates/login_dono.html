@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ "Entrar" if tem_senha else "Criar senha do dono" }} — Caixa do Cardápio Digital</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#0d0d0d;
+    color:#f5f1e6;font-size:18px;min-height:100vh;display:flex;align-items:center;
+    justify-content:center;padding:18px}
+  .cartao{width:100%;max-width:430px;background:#1e1e1e;border:2px solid #d4af37;
+    border-radius:18px;padding:28px 22px;text-align:center;
+    box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  .emoji{font-size:54px}
+  h1{color:#f5d76e;font-size:28px;margin:8px 0 4px}
+  .sub{color:#b8b2a4;line-height:1.5;margin-bottom:8px}
+  label{display:block;text-align:left;font-weight:800;margin:18px 0 6px}
+  input{width:100%;padding:16px;border-radius:12px;border:1px solid #555;
+    background:#111;color:#f5f1e6;font-size:20px}
+  .btn{width:100%;background:#d4af37;color:#141005;border:none;border-radius:12px;
+    padding:18px;font-size:20px;font-weight:900;cursor:pointer;margin-top:22px}
+  .btn:disabled{opacity:.5}
+  .msg{border-radius:12px;padding:13px;margin-top:16px;display:none;font-size:16px;
+    line-height:1.45;text-align:left}
+  .msg.ok{background:#12351f;border:1px solid #2ecc71;color:#9fe8bb}
+  .msg.erro{background:#3a1414;border:1px solid #e74c3c;color:#ffb3b3}
+  .ajuda{color:#b8b2a4;font-size:15px;line-height:1.55;margin-top:16px;text-align:left}
+  .empresa{border:1px dashed #8a7a3a;border-radius:14px;padding:4px 14px 16px;
+    margin-top:18px;text-align:left}
+  .empresa h2{color:#f5d76e;font-size:20px;margin:14px 0 2px}
+  .empresa .sub{margin-bottom:0;font-size:15px}
+  .empresa input{font-size:17px;padding:13px}
+  .btn-buscar{width:100%;background:#2a2a2a;color:#f5d76e;border:1px solid #d4af37;
+    border-radius:12px;padding:14px;font-size:17px;font-weight:900;cursor:pointer;
+    margin-top:12px}
+  .btn-buscar:disabled{opacity:.5}
+  .linha{display:flex;gap:10px}
+  .linha .cidade{flex:1}
+  .linha .uf{width:86px}
+  .resumo{color:#b8b2a4;font-size:14px;line-height:1.5;margin-top:12px}
+  .cad-msg{font-size:15px;line-height:1.45;margin-top:10px}
+  a{color:#f5d76e}
+  [hidden]{display:none!important}
+  /* Alternância da tela de registro: Criar registro / Já tenho registro */
+  .alternar{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#111;
+    border:1px solid #555;border-radius:14px;padding:6px;margin:18px 0 4px}
+  .alternar button{background:transparent;color:#b8b2a4;border:none;
+    border-radius:10px;padding:13px 8px;font-size:16px;font-weight:900;
+    cursor:pointer;font-family:inherit}
+  .alternar button.ativo{background:#d4af37;color:#141005}
+  .alerta-banco{background:#3a2a10;border:1px solid #d4af37;color:#ffe9a8;
+    border-radius:12px;padding:13px;margin-top:16px;font-size:15px;
+    line-height:1.5;text-align:left}
+  .login-box{border:1px dashed #8a7a3a;border-radius:14px;
+    padding:6px 18px 18px;margin-top:18px;text-align:left}
+  .login-box h2{color:#f5d76e;font-size:20px;margin:14px 0 2px}
+  .login-box .sub{margin-bottom:0;font-size:15px}
+
+  /* Primeiro acesso (cadastro da empresa + criar senha): só layout,
+     tema/cores/campos iguais. Celular/tablet (<1024px): coluna única,
+     empresa em cima e senha embaixo. Desktop (>=1024px): container
+     largo usando a tela, duas colunas reais — empresa à esquerda,
+     criar senha à direita — compacto pra caber em 1366x768 sem rolar. */
+  body.setup-page{align-items:flex-start}
+  .setup-grid,.grade-2,.cnpj-linha,.senha-campos{display:block}
+  .cartao.setup .senha-box{text-align:left}
+  .cartao.setup .senha-box h2{color:#f5d76e;font-size:20px;margin:22px 0 2px}
+  .cartao.setup .senha-box .sub{margin-bottom:0;font-size:15px}
+  .cartao.setup .cad-msg:empty,.cartao.setup .resumo:empty{display:none}
+  @media (max-width:480px){
+    body.setup-page{padding:12px}
+    .cartao.setup{padding:24px 16px}
+    .cartao.setup .empresa{padding:4px 12px 16px}
+    .cartao.setup .linha .uf{width:76px}
+  }
+  @media (min-width:768px) and (max-width:1023px){
+    body.setup-page{padding:28px 20px}
+    .cartao.setup{max-width:760px;padding:30px 34px;text-align:left}
+    .cartao.setup .setup-top{text-align:center}
+    .cartao.setup .setup-top .sub{max-width:600px;margin-left:auto;margin-right:auto}
+    .cartao.setup .empresa{padding:8px 22px 22px}
+    .cartao.setup .cnpj-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;
+      gap:12px;align-items:end}
+    .cartao.setup .cnpj-linha input,.cartao.setup .cnpj-linha .btn-buscar{min-height:50px}
+    .cartao.setup .cnpj-linha .btn-buscar{width:auto;margin-top:0;padding:13px 22px;white-space:nowrap}
+    .cartao.setup .grade-2,.cartao.setup .senha-campos{display:grid;
+      grid-template-columns:1fr 1fr;gap:0 16px}
+    .cartao.setup .linha .uf{width:110px}
+  }
+  @media (min-width:1024px){
+    body.setup-page{padding:16px 20px}
+    .cartao.setup{max-width:1240px;margin:auto;padding:18px 24px 14px;text-align:left}
+    .cartao.setup .setup-top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+    .cartao.setup .setup-top .emoji{font-size:34px;line-height:1}
+    .cartao.setup .setup-top h1{font-size:25px;margin:0}
+    .cartao.setup .setup-top .sub{margin:2px 0 0;font-size:15px;line-height:1.35}
+    .cartao.setup .setup-grid{display:grid;align-items:start;gap:18px;
+      grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}
+    .cartao.setup .empresa{margin-top:0;padding:6px 18px 16px}
+    .cartao.setup .senha-box{border:1px dashed #8a7a3a;border-radius:14px;
+      padding:6px 18px 16px}
+    .cartao.setup .empresa h2,.cartao.setup .senha-box h2{font-size:19px;margin:10px 0 2px}
+    .cartao.setup .empresa .sub,.cartao.setup .senha-box .sub{font-size:14px;line-height:1.4}
+    .cartao.setup label{font-size:15px;margin:12px 0 5px}
+    .cartao.setup input,.cartao.setup .empresa input{font-size:16px;padding:11px 12px}
+    .cartao.setup .cnpj-linha{display:grid;grid-template-columns:minmax(0,1fr) auto;
+      gap:10px;align-items:end}
+    .cartao.setup .cnpj-linha input,.cartao.setup .cnpj-linha .btn-buscar{min-height:46px}
+    .cartao.setup .cnpj-linha .btn-buscar{width:auto;margin-top:0;padding:11px 18px;
+      font-size:16px;white-space:nowrap}
+    .cartao.setup .grade-2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+    .cartao.setup .linha .uf{width:96px}
+    .cartao.setup .cad-msg{font-size:14px;margin-top:8px}
+    .cartao.setup .resumo{font-size:13px;margin-top:10px}
+    .cartao.setup .btn{padding:14px;font-size:18px;margin-top:18px}
+    .cartao.setup .ajuda{font-size:14px;line-height:1.45;margin-top:12px}
+    .cartao.setup .msg{padding:11px;margin-top:12px}
+    .cartao.setup .voltar{margin-top:10px}
+    .cartao.setup .alternar{max-width:560px;margin:4px auto 14px}
+    .cartao.setup .login-box{max-width:520px;margin:6px auto 0}
+    .cartao.setup .alerta-banco{max-width:760px;margin-left:auto;margin-right:auto}
+  }
+
+  /* ===== RESPONSIVO DESKTOP 19/12/2026: só o login (primeiro acesso
+     .setup já estava largo e não muda). Só CSS/layout. ===== */
+  @media (min-width:761px){
+    .cartao:not(.setup){max-width:560px;padding:42px 48px}
+    .cartao:not(.setup) .emoji{font-size:64px}
+    .cartao:not(.setup) h1{font-size:32px}
+  }
+</style>
+</head>
+<body{% if not tem_senha %} class="setup-page"{% endif %}>
+<div class="cartao{% if not tem_senha %} setup{% endif %}">
+  {% if tem_senha %}
+  <div class="emoji">🍔</div>
+  <h1>Caixa — Cardápio Digital</h1>
+  <p class="sub">🔒 Caixa e estoque protegidos por senha.<br>Digite sua senha pra entrar.</p>
+  {% if banco_indisponivel %}
+  <div class="alerta-banco">⚠️ O banco de dados (MongoDB) está inacessível
+  agora. Seu registro <b>não foi apagado</b> — confira a variável
+  <b>MONGO_URI</b> no servidor, recarregue a página e tente entrar de novo.</div>
+  {% endif %}
+  <label for="senha">Senha do dono</label>
+  <input id="senha" type="password" autocomplete="current-password" placeholder="Sua senha">
+  <button class="btn" id="btn" onclick="entrar()"{% if banco_indisponivel %} disabled{% endif %}>🔓 Entrar</button>
+  <p class="ajuda">Esqueceu a senha? Quem instalou o sistema redefine pela
+  variável de ambiente <b>DONO_SENHA_REDEFINIR</b> no servidor (passo a passo no README).</p>
+  {% else %}
+  <div class="setup-top">
+    <div class="emoji">🍔</div>
+    <div>
+      <h1>Caixa — Cardápio Digital</h1>
+      <p class="sub">👋 <b>Primeiro acesso!</b> Cadastre a empresa e crie a senha
+      do dono — só você vai saber.</p>
+    </div>
+  </div>
+  <div class="alternar" role="tablist" aria-label="Registro do dono">
+    <button type="button" id="abaCriar" class="ativo" role="tab"
+            aria-selected="true" onclick="alternarRegistro('criar')">📝 Criar registro</button>
+    <button type="button" id="abaLogin" role="tab"
+            aria-selected="false" onclick="alternarRegistro('login')">🔓 Já tenho registro</button>
+  </div>
+  {% if banco_indisponivel %}
+  <div class="alerta-banco">⚠️ O banco de dados (MongoDB) está inacessível
+  agora, então <b>não crie o registro ainda</b> — ele se perderia. Confira a
+  variável <b>MONGO_URI</b> no servidor e recarregue a página: se você já
+  fez o registro, vai aparecer direto a tela de entrar.</div>
+  {% elif sem_mongo %}
+  <div class="alerta-banco">ℹ️ Sem MongoDB configurado neste servidor: o
+  registro do dono e da empresa fica salvo neste aparelho/servidor e
+  continua valendo ao reiniciar. Pra produção no Render, configure a
+  variável <b>MONGO_URI</b> (o disco de lá é temporário).</div>
+  {% endif %}
+  <div id="painelCriar">
+  <div class="setup-grid">
+  <div class="empresa">
+    <h2>🏪 Cadastro da empresa (opcional)</h2>
+    <p class="sub">Digite o CNPJ e aperte Buscar pra preencher nome, endereço,
+    cidade e UF. Confira/edite — o manual manda e nada salva antes de criar a
+    senha. Sem CNPJ, preencha à mão ou deixe em branco.</p>
+    <div class="cnpj-linha">
+      <div>
+        <label for="cnpj">CNPJ da empresa</label>
+        <input id="cnpj" type="text" inputmode="numeric" autocomplete="off"
+               maxlength="18" placeholder="00.000.000/0000-00">
+      </div>
+      <button class="btn-buscar" id="btnBuscarCnpj" type="button" onclick="buscarCnpj()">🔎 Buscar CNPJ</button>
+    </div>
+    <p class="cad-msg" id="cadastroMsg" role="status"></p>
+    <div class="grade-2">
+      <div>
+        <label for="razaoSocial">Razão social</label>
+        <input id="razaoSocial" type="text" maxlength="200" placeholder="Preenche sozinho ou digite">
+      </div>
+      <div>
+        <label for="nomeFantasia">Nome fantasia</label>
+        <input id="nomeFantasia" type="text" maxlength="200" placeholder="Preenche sozinho ou digite">
+      </div>
+    </div>
+    <label for="endereco">Endereço</label>
+    <input id="endereco" type="text" maxlength="300" placeholder="Rua, número, bairro">
+    <div class="linha">
+      <div class="cidade">
+        <label for="municipio">Cidade</label>
+        <input id="municipio" type="text" maxlength="120" placeholder="Cidade">
+      </div>
+      <div class="uf">
+        <label for="uf">UF</label>
+        <input id="uf" type="text" maxlength="2" placeholder="SP"
+               style="text-transform:uppercase">
+      </div>
+    </div>
+    <p class="resumo" id="cadastroResumo"></p>
+  </div>
+  <div class="senha-box">
+    <h2>🔐 Criar senha do dono</h2>
+    <p class="sub">Protege o caixa, o estoque e os ajustes de pagamento.</p>
+    <div class="senha-campos">
+      <div>
+        <label for="senha">Crie uma senha (mínimo 6 caracteres)</label>
+        <input id="senha" type="password" autocomplete="new-password" placeholder="Nova senha">
+      </div>
+      <div>
+        <label for="confirmar">Digite a senha de novo</label>
+        <input id="confirmar" type="password" autocomplete="new-password" placeholder="Repita a senha">
+      </div>
+    </div>
+    <button class="btn" id="btn" onclick="criarSenha()"{% if banco_indisponivel %} disabled{% endif %}>✅ Criar senha, salvar cadastro e entrar</button>
+    <p class="ajuda">⚠️ Crie <b>logo depois de instalar</b>, antes de divulgar o
+    endereço: quem abrir esta tela primeiro cria a senha. Guarde bem — dá pra
+    trocar depois nos Ajustes do caixa.</p>
+  </div>
+  </div>
+  </div>
+  <div id="painelLogin" class="login-box" hidden>
+    <h2>🔓 Já tenho registro</h2>
+    <p class="sub">Já cadastrou a empresa e criou a senha do dono? Entre
+    com a mesma senha — não precisa criar outro registro.</p>
+    <label for="senhaLogin">Senha do dono</label>
+    <input id="senhaLogin" type="password" autocomplete="current-password"
+           placeholder="Sua senha">
+    <button class="btn" id="btnEntrarRegistro" onclick="entrarRegistro()"{% if banco_indisponivel %} disabled{% endif %}>🔓 Entrar</button>
+    <p class="ajuda">Esqueceu a senha? Quem instalou o sistema redefine pela
+    variável de ambiente <b>DONO_SENHA_REDEFINIR</b> no servidor (passo a
+    passo no README). Se o servidor disser que ainda não há senha, volte
+    pra <b>Criar registro</b> aqui em cima.</p>
+  </div>
+  {% endif %}
+  <div class="msg" id="msg"></div>
+  <p class="ajuda voltar" style="text-align:center"><a href="/cardapio">← Voltar ao cardápio do cliente</a></p>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const DESTINO = {{ (destino or "/caixa")|tojson }};
+function mostrar(texto, ok) {
+  const m = $("msg"); m.textContent = texto;
+  m.className = "msg " + (ok ? "ok" : "erro"); m.style.display = "block";
+}
+async function enviar(rota, corpo, btnId) {
+  const btn = $(btnId || "btn");
+  btn.disabled = true;
+  try {
+    const r = await fetch(rota, { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo) });
+    const d = await r.json();
+    if (d.ok) { mostrar(d.mensagem || "Entrando...", true);
+      setTimeout(() => location.href = DESTINO, 350); }
+    else { mostrar(d.erro || "Não deu certo. Tente de novo.", false);
+      btn.disabled = false; }
+  } catch (e) {
+    mostrar("Sem conexão com o servidor. Confira a internet e tente de novo.", false);
+    btn.disabled = false;
+  }
+}
+function entrar() { enviar("/api/dono/login", { senha: $("senha").value }); }
+{% if not tem_senha %}
+/* Alternância da tela de registro: criar (empresa + senha) ou entrar
+   com o registro que já existe. Só troca o painel, sem recarregar. */
+let modoRegistro = "criar";
+function alternarRegistro(modo) {
+  modoRegistro = modo;
+  const criar = modo === "criar";
+  $("painelCriar").hidden = !criar;
+  $("painelLogin").hidden = criar;
+  $("abaCriar").classList.toggle("ativo", criar);
+  $("abaLogin").classList.toggle("ativo", !criar);
+  $("abaCriar").setAttribute("aria-selected", criar ? "true" : "false");
+  $("abaLogin").setAttribute("aria-selected", criar ? "false" : "true");
+  $("msg").style.display = "none";
+  (criar ? $("cnpj") : $("senhaLogin")).focus();
+}
+function entrarRegistro() {
+  enviar("/api/dono/login", { senha: $("senhaLogin").value },
+         "btnEntrarRegistro");
+}
+{% endif %}
+{% if not tem_senha %}
+/* Cadastro da empresa (ReceitaWS): a busca só preenche a tela; guarda
+   junto quando ele aperta o botão de criar a senha. Erro/limite da busca
+   não trava nada — ele preenche à mão ou deixa em branco. */
+let ultimaEmpresaCnpj = null;
+const soDigitos = v => String(v || "").replace(/\D/g, "");
+function formatarCnpj(v) {
+  const d = soDigitos(v).slice(0, 14);
+  return d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+          .replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+}
+function cadastroMsg(t) { $("cadastroMsg").textContent = t || ""; }
+function resumoCadastro(e) {
+  const partes = [];
+  if (e.situacao_cadastral) partes.push("Situação: " + e.situacao_cadastral);
+  if (e.simples_optante !== null && e.simples_optante !== undefined)
+    partes.push("Simples: " + (e.simples_optante ? "optante" : "não optante"));
+  if (e.simei_optante !== null && e.simei_optante !== undefined)
+    partes.push("SIMEI/MEI: " + (e.simei_optante ? "optante" : "não optante"));
+  if (e.atividade_principal) partes.push(e.atividade_principal);
+  if (e.cep) partes.push("CEP " + e.cep);
+  if (e.telefone) partes.push("☎ " + e.telefone);
+  if (e.email) partes.push(e.email);
+  if (e.cnpj_ultima_atualizacao) partes.push("Atualizado em " + e.cnpj_ultima_atualizacao);
+  return partes.join(" · ");
+}
+async function buscarCnpj() {
+  const cnpj = soDigitos($("cnpj").value);
+  if (cnpj.length !== 14) {
+    cadastroMsg("Informe o CNPJ com 14 dígitos (ou preencha manualmente).");
+    return;
+  }
+  const btn = $("btnBuscarCnpj");
+  btn.disabled = true; cadastroMsg("Buscando na Receita…");
+  try {
+    const r = await fetch("/api/config/loja/consultar-cnpj", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cnpj }) });
+    const d = await r.json();
+    if (!d.ok) {
+      cadastroMsg("⚠️ " + (d.erro || "Não consegui buscar. Preencha manualmente — a criação da senha não trava."));
+      return;
+    }
+    const e = d.empresa; ultimaEmpresaCnpj = e;
+    $("cnpj").value = formatarCnpj(e.cnpj);
+    if (e.razao_social) $("razaoSocial").value = e.razao_social;
+    if (e.nome_fantasia) $("nomeFantasia").value = e.nome_fantasia;
+    if (e.endereco) $("endereco").value = e.endereco;
+    if (e.municipio) $("municipio").value = e.municipio;
+    if (e.uf) $("uf").value = e.uf;
+    $("cadastroResumo").textContent = resumoCadastro(e);
+    cadastroMsg("✅ Dados encontrados. Confira/edite; salva junto quando você criar a senha.");
+  } catch (err) {
+    cadastroMsg("⚠️ Não consegui buscar agora. Preencha manualmente — a criação da senha não trava.");
+  } finally { btn.disabled = false; }
+}
+function montarCadastro() {
+  const cnpj = soDigitos($("cnpj").value);
+  const cadastro = { cnpj,
+    razao_social: $("razaoSocial").value.trim(),
+    nome_fantasia: $("nomeFantasia").value.trim(),
+    endereco: $("endereco").value.trim(),
+    municipio: $("municipio").value.trim(),
+    uf: $("uf").value.trim().toUpperCase() };
+  if (ultimaEmpresaCnpj && ultimaEmpresaCnpj.cnpj === cnpj) {
+    ["cep", "situacao_cadastral", "simples_optante", "simei_optante",
+     "atividade_principal", "cnpj_ultima_atualizacao"]
+      .forEach(k => cadastro[k] = ultimaEmpresaCnpj[k]);
+  }
+  return cadastro;
+}
+$("cnpj").addEventListener("input", ev => {
+  ev.target.value = formatarCnpj(ev.target.value);
+});
+{% endif %}
+function criarSenha() {
+  const corpo = { senha: $("senha").value, confirmar: $("confirmar").value };
+  {% if not tem_senha %}corpo.cadastro = montarCadastro();{% endif %}
+  enviar("/api/dono/criar-senha", corpo);
+}
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  {% if tem_senha %}entrar();
+  {% else %}if (modoRegistro === "login") entrarRegistro();
+  else if (e.target && e.target.id === "cnpj") buscarCnpj();
+  else criarSenha();{% endif %}
+});
+{% if tem_senha %}$("senha").focus();{% else %}$("cnpj").focus();{% endif %}
+</script>
+<style>body.modo-claro{background:#fff!important;color:#111!important}body.modo-claro .card,body.modo-claro .painel,body.modo-claro section,body.modo-claro header,body.modo-claro footer{background:#fff!important;color:#111!important;border-color:#ddd!important}body.modo-escuro{background:#0c0c0d!important;color:#f5f5f5!important}body.modo-escuro .card,body.modo-escuro .painel,body.modo-escuro section,body.modo-escuro header,body.modo-escuro footer{background:#17181a!important;color:#f5f5f5!important;border-color:#333!important}#btnTema{position:fixed;right:14px;bottom:14px;z-index:9999;border-radius:999px;padding:10px 14px;border:1px solid #888;background:#fff;color:#111;font-weight:700}</style><button id="btnTema" type="button">☀️ White</button><script>(function(){var t=localStorage.getItem("temaCardapio")||"escuro";function ap(){document.body.classList.toggle("modo-claro",t==="claro");document.body.classList.toggle("modo-escuro",t!=="claro");document.getElementById("btnTema").textContent=t==="claro"?"🌙 Dark":"☀️ White";localStorage.setItem("temaCardapio",t)}document.getElementById("btnTema").onclick=function(){t=t==="claro"?"escuro":"claro";ap()};ap()})();</script></body>
+</html>
