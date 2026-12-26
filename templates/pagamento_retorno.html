@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagamento — Cardápio Digital</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    background:#f4f5f7;color:#212121;display:grid;place-items:center;min-height:100vh;padding:18px}
+  .card{background:#fff;border:1px solid #e6e8eb;border-radius:18px;max-width:460px;
+    width:100%;padding:28px 22px;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.10)}
+  .icone{font-size:54px;line-height:1}
+  h1{color:#212121;font-size:25px;margin:14px 0 8px}
+  p{color:#616161;line-height:1.6;margin:8px 0}
+  a.btn{display:block;margin-top:18px;background:#ff9800;color:#fff;font-weight:800;
+    text-decoration:none;border-radius:12px;padding:15px;font-size:17px}
+  .selo{display:inline-block;font-weight:900;font-size:19px;border-radius:999px;
+    padding:10px 22px;margin:12px 0 4px}
+  .selo.aguardando{background:#fff3e0;color:#e65100;border:2px solid #ff9800}
+  .selo.pago{background:#e8f5e9;color:#1b8a3c;border:2px solid #2e9e4f}
+  .selo.cancelado{background:#ffebee;color:#c62828;border:2px solid #e53935}
+  .codigo{font-size:42px;font-weight:900;letter-spacing:8px;color:#e65100;
+    border:2px dashed #ff9800;border-radius:14px;padding:12px;margin:14px 0 6px;background:#fff8ec}
+  .total{font-size:26px;font-weight:900;margin:10px 0 2px}
+  img.qr{width:230px;height:230px;max-width:80vw;margin:12px auto 4px;display:block}
+  textarea{width:100%;border:1px solid #dfe3e8;border-radius:12px;padding:12px;
+    font-size:13px;color:#424242;background:#fafafa;resize:none}
+  button.copiar{width:100%;margin-top:10px;background:#212121;color:#fff;border:0;
+    border-radius:12px;padding:14px;font-size:16px;font-weight:800;cursor:pointer}
+
+  /* ===== RESPONSIVO DESKTOP 19/12/2026: só CSS/layout ===== */
+  @media (min-width:761px){
+    .card{max-width:720px;padding:42px 48px}
+    h1{font-size:30px}
+    img.qr{width:260px;height:260px}
+    a.btn{max-width:440px;margin-left:auto;margin-right:auto}
+    button.copiar{max-width:440px;margin-left:auto;margin-right:auto;display:block}
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    {% if resultado == "sucesso" %}
+      <div class="icone">✅</div>
+      <h1>Pagamento recebido!</h1>
+      <p>Obrigado! A confirmação chega no caixa em instantes.
+      Acompanhe o andamento do seu pedido em <strong>Pedidos</strong> no cardápio.</p>
+    {% elif resultado == "falha" %}
+      <div class="icone">⚠️</div>
+      <h1>O pagamento não foi concluído</h1>
+      <p>Seu pedido continua guardado em <strong>Pedidos</strong> no cardápio —
+      é só tocar em <strong>Pagar agora</strong> para tentar de novo, ou pagar
+      no caixa/retirada/entrega.</p>
+    {% elif resultado == "acompanhar" %}
+      <div class="icone">🧾</div>
+      <h1>Seu pedido</h1>
+      <p>Apresente esta tela no caixa/balcão.</p>
+    {% else %}
+      <div class="icone">⏳</div>
+      <h1>Pagamento em análise</h1>
+      <p>Assim que o Mercado Pago confirmar, o status muda sozinho aqui,
+      em <strong>Pedidos</strong> no cardápio e no caixa da loja.</p>
+    {% endif %}
+    <div id="pedidoBox"></div>
+    <a class="btn" href="/cardapio">Voltar ao cardápio</a>
+  </main>
+<script>
+const PEDIDO_ID = {{ (pedido_id or "")|tojson }};
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = v => "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
+async function carregarPedido(){
+  if(!PEDIDO_ID) return;
+  try{
+    const r = await fetch("/api/pedidos/" + encodeURIComponent(PEDIDO_ID));
+    const d = await r.json();
+    if(!d.ok || !d.pedido) return;
+    const p = d.pedido, pag = p.pagamento || {};
+    const pago = p.pagamento_status === "aprovado";
+    const cancelado = p.status === "cancelado" || p.pagamento_status === "cancelado";
+    const selo = cancelado ? '<span class="selo cancelado">❌ CANCELADO</span>'
+      : pago ? '<span class="selo pago">🟢 PAGO</span>'
+      : '<span class="selo aguardando">🟡 AGUARDANDO PAGAMENTO</span>';
+    let html = selo +
+      '<div class="total">Pedido nº ' + esc(p.numero) + " · " + fmt(p.total) + "</div>" +
+      (Number(pag.taxa_valor || 0) > 0
+        ? "<p>Taxa do cartão: " + fmt(pag.taxa_valor) +
+          " · você pagou " + fmt(pag.total_cliente) + "</p>" : "");
+    if(pag.pix_direto && !pago && !cancelado){
+      if(p.pix_qr_url)
+        html += '<img class="qr" src="' + esc(p.pix_qr_url) + '" alt="QR Code do Pix">';
+      if(pag.pix_copia_e_cola)
+        html += "<p>Pix copia e cola (valor certinho):</p>" +
+          '<textarea id="pixCopia" rows="3" readonly>' + esc(pag.pix_copia_e_cola) + "</textarea>" +
+          '<button class="copiar" type="button" onclick="copiarPix()">📋 Copiar Pix</button>';
+      if(p.codigo_pix_confirmacao)
+        html += '<div class="codigo">' + esc(p.codigo_pix_confirmacao) + "</div>" +
+          "<p>Mostre este <b>código</b> no caixa depois de pagar. " +
+          "O dono confirma quando o dinheiro cair na conta dele — print não é pagamento.</p>";
+    } else if(pago){
+      html += "<p>Pagamento confirmado ✅ É só aguardar o pedido ficar pronto.</p>";
+    }
+    document.getElementById("pedidoBox").innerHTML = html;
+  }catch(e){ /* tenta de novo no próximo ciclo */ }
+}
+function copiarPix(){
+  const t = document.getElementById("pixCopia");
+  if(!t) return;
+  t.select();
+  if(navigator.clipboard) navigator.clipboard.writeText(t.value);
+  else document.execCommand("copy");
+}
+carregarPedido();
+setInterval(carregarPedido, 5000);
+</script>
+<style>body.modo-claro{background:#fff!important;color:#111!important}body.modo-claro .card,body.modo-claro .painel,body.modo-claro section,body.modo-claro header,body.modo-claro footer{background:#fff!important;color:#111!important;border-color:#ddd!important}body.modo-escuro{background:#0c0c0d!important;color:#f5f5f5!important}body.modo-escuro .card,body.modo-escuro .painel,body.modo-escuro section,body.modo-escuro header,body.modo-escuro footer{background:#17181a!important;color:#f5f5f5!important;border-color:#333!important}#btnTema{position:fixed;right:14px;bottom:14px;z-index:9999;border-radius:999px;padding:10px 14px;border:1px solid #888;background:#fff;color:#111;font-weight:700}</style><button id="btnTema" type="button">☀️ White</button><script>(function(){var t=localStorage.getItem("temaCardapio")||"escuro";function ap(){document.body.classList.toggle("modo-claro",t==="claro");document.body.classList.toggle("modo-escuro",t!=="claro");document.getElementById("btnTema").textContent=t==="claro"?"🌙 Dark":"☀️ White";localStorage.setItem("temaCardapio",t)}document.getElementById("btnTema").onclick=function(){t=t==="claro"?"escuro":"claro";ap()};ap()})();</script></body>
+</html>
